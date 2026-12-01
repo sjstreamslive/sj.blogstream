@@ -11,9 +11,9 @@
 
 <style>
 * {
-  box-sizing: border-box;
   margin: 0;
   padding: 0;
+  box-sizing: border-box;
 }
 
 html, body {
@@ -30,38 +30,51 @@ html, body {
   position: relative;
   background: #000;
   overflow: hidden;
+  isolation: isolate;
 }
 
-video {
+#player-wrap:fullscreen {
   width: 100%;
   height: 100%;
-  display: block;
+  background: #000;
+}
+
+#player-wrap:-webkit-full-screen {
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+
+#player {
+  width: 100%;
+  height: 100%;
 }
 
 .plyr {
-  width: 100% !important;
-  height: 100% !important;
+  width: 100%;
+  height: 100%;
   --plyr-color-main: #e8001d;
   --plyr-video-background: #000;
   --plyr-font-family: 'Rajdhani', sans-serif;
 }
 
-.plyr--video,
 .plyr__video-wrapper {
   height: 100% !important;
+  background: #000;
 }
 
 .plyr video {
-  height: 100% !important;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
 
-/* CORNER ACCENTS */
+/* CORNER BORDERS */
 .ca {
   position: absolute;
   width: 20px;
   height: 20px;
-  z-index: 101;
+  z-index: 110;
   pointer-events: none;
 }
 
@@ -98,21 +111,18 @@ video {
   position: absolute;
   top: 10px;
   left: 10px;
-  z-index: 102;
+  z-index: 300;
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 5px 12px;
+  padding: 6px 12px;
   color: #fff;
   background: #128c45;
   border: 1px solid #25d366;
   border-radius: 4px;
   text-decoration: none;
-  font-family: 'Rajdhani', sans-serif;
-  font-weight: 700;
   font-size: 12px;
+  font-weight: 700;
   letter-spacing: 1px;
   animation: whatsappPulse 2s infinite;
 }
@@ -138,25 +148,24 @@ video {
   width: 62px;
   height: 62px;
   object-fit: contain;
-  z-index: 102;
+  z-index: 300;
   pointer-events: none;
 }
 
-/* SJ STREAMS WATERMARK */
+/* WATERMARK */
 #wm {
   position: absolute;
-  top: 50%;
+  top: 68%;
   left: 50%;
   transform: translate(-50%, -50%);
-  z-index: 200;
+  z-index: 250;
   pointer-events: none;
   user-select: none;
-  opacity: .38;
+  opacity: .42;
   display: flex;
   align-items: center;
   gap: 10px;
   white-space: nowrap;
-  transition: opacity .4s;
 }
 
 .wm-rule {
@@ -169,7 +178,7 @@ video {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
 }
 
 .wm-name {
@@ -187,15 +196,34 @@ video {
 
 .wm-url {
   font-family: 'Rajdhani', sans-serif;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 3px;
   color: #fff;
   text-transform: uppercase;
 }
 
-.plyr--hide-controls ~ #wm {
-  opacity: .25;
+/* CUSTOM FULLSCREEN BUTTON */
+#custom-fullscreen {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 400;
+  width: 38px;
+  height: 34px;
+  border: 0;
+  border-radius: 4px;
+  color: white;
+  background: rgba(20,20,20,.85);
+  cursor: pointer;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#custom-fullscreen:hover {
+  background: #e8001d;
 }
 
 /* LOADER */
@@ -277,7 +305,7 @@ video {
 #err {
   position: absolute;
   inset: 0;
-  z-index: 300;
+  z-index: 600;
   display: none;
   flex-direction: column;
   align-items: center;
@@ -325,7 +353,6 @@ video {
   #join-btn {
     top: 7px;
     left: 7px;
-    min-height: 27px;
     padding: 4px 8px;
     font-size: 10px;
   }
@@ -343,12 +370,19 @@ video {
   }
 
   .wm-url {
-    font-size: 10px;
+    font-size: 11px;
     letter-spacing: 2px;
   }
 
   .wm-rule {
     width: 10px;
+  }
+
+  #custom-fullscreen {
+    width: 34px;
+    height: 30px;
+    right: 8px;
+    bottom: 8px;
   }
 }
 </style>
@@ -358,41 +392,35 @@ video {
 
 <div id="player-wrap">
 
-  <!-- CORNERS -->
   <div class="ca tl"></div>
   <div class="ca tr"></div>
   <div class="ca bl"></div>
   <div class="ca br"></div>
 
-  <!-- WHATSAPP CHANNEL -->
   <a id="join-btn"
      href="https://www.whatsapp.com/channel/0029VbCQ4zz8F2pDiha9Io1H"
      target="_blank"
      rel="noopener noreferrer">
-    <span>✆</span> JOIN WHATSAPP CHANNEL
+    ✆ JOIN WHATSAPP CHANNEL
   </a>
 
-  <!-- TOP RIGHT IMAGE -->
   <img id="sj-image"
        src="https://mmg.whatsapp.net/m1/v/t24/AQNHutxjF4reRn3_K3hFSqpUScMnL8zpp1CPHdff5wkVgRdvjdLrwRTC_t8aLhDPRGe4b14_8z1t2pQ60QGZnNrSits7bH5W9cern7e4k4G6VVmosnxp_rUIJ8uD_7z-X2IzBoGjgWBsFhYeGd4rnwr8y0OXNtch?_nc_gid=Swye-J8nT1-II96rhY4yvw&_nc_oc=AdqURX8b8E-le0ygFfKbH9uuDy3LZlwUQCq97BKr4AmNJr7SFOJbrIbVx9l0cXzNRkA&ccb=10-5&oh=01_Q5Aa6AFLnDlbxH-rK_8u8CI6mu39J4CX2tGlgNm_Hyt7FC5W9w&oe=6B3602FD&_nc_sid=471a72"
        alt="SJ STREAMS">
 
-  <!-- VIDEO -->
   <video id="player" controls playsinline crossorigin="anonymous"></video>
 
-  <!-- WATERMARK -->
   <div id="wm">
     <div class="wm-rule"></div>
     <div class="wm-inner">
-      <div class="wm-name">
-        SJ<span class="red">STREAMS</span>
-      </div>
+      <div class="wm-name">SJ<span class="red">STREAMS</span></div>
       <div class="wm-url">sjstreams.live</div>
     </div>
     <div class="wm-rule"></div>
   </div>
 
-  <!-- LOADER -->
+  <button id="custom-fullscreen" type="button" aria-label="Fullscreen">⛶</button>
+
   <div id="loader">
     <div class="ld-logo">
       <div class="ld-wm">SJ<span>STREAMS</span></div>
@@ -404,11 +432,10 @@ video {
     <div class="ld-status" id="ld-status">CONNECTING TO STREAM...</div>
   </div>
 
-  <!-- ERROR -->
   <div id="err">
     <div class="err-icon">⚡</div>
     <div class="err-title">STREAM UNAVAILABLE</div>
-    <div class="err-msg">
+    <div class="err-msg" id="err-msg">
       The stream may have ended or the link may be invalid.
     </div>
     <button class="err-retry" onclick="location.reload()">RETRY</button>
@@ -421,10 +448,13 @@ video {
 
 <script>
 (function() {
+  const wrapper = document.getElementById('player-wrap');
   const video = document.getElementById('player');
   const loader = document.getElementById('loader');
   const errorBox = document.getElementById('err');
+  const errorMessage = document.getElementById('err-msg');
   const status = document.getElementById('ld-status');
+  const fullscreenButton = document.getElementById('custom-fullscreen');
 
   let hls = null;
   let player = null;
@@ -436,58 +466,106 @@ video {
     loader.classList.add('off');
   }
 
+  function showLoader(message) {
+    status.textContent = message || 'BUFFERING STREAM...';
+    loader.classList.remove('off');
+  }
+
   function showError(message) {
     hideLoader();
+    errorMessage.textContent = message;
     errorBox.classList.add('on');
-    status.textContent = message;
   }
 
-  function initializePlayer() {
-    player = new Plyr(video, {
-      controls: [
-        'play-large',
-        'play',
-        'progress',
-        'current-time',
-        'duration',
-        'mute',
-        'volume',
-        'settings',
-        'pip',
-        'fullscreen'
-      ],
-      settings: ['quality', 'speed'],
-      autoplay: false,
-      keyboard: { focused: true, global: false },
-      tooltips: { controls: true, seek: true }
-    });
+  /* PLYR SETUP */
+  player = new Plyr(video, {
+    controls: [
+      'play-large',
+      'play',
+      'progress',
+      'current-time',
+      'duration',
+      'mute',
+      'volume',
+      'settings',
+      'pip'
+    ],
+    settings: ['quality', 'speed'],
+    autoplay: false,
+    keyboard: {
+      focused: true,
+      global: false
+    },
+    tooltips: {
+      controls: true,
+      seek: true
+    }
+  });
+
+  /* CUSTOM FULLSCREEN FOR ENTIRE PLAYER */
+  async function toggleFullscreen() {
+    try {
+      if (!document.fullscreenElement) {
+        if (wrapper.requestFullscreen) {
+          await wrapper.requestFullscreen();
+        } else if (wrapper.webkitRequestFullscreen) {
+          wrapper.webkitRequestFullscreen();
+        }
+      } else {
+        if (document.exitFullscreen) {
+          await document.exitFullscreen();
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
+      }
+    } catch (error) {
+      console.error('Fullscreen error:', error);
+    }
   }
 
-  initializePlayer();
+  fullscreenButton.addEventListener('click', toggleFullscreen);
 
+  function updateFullscreenButton() {
+    const isFullscreen = !!(
+      document.fullscreenElement ||
+      document.webkitFullscreenElement
+    );
+
+    fullscreenButton.textContent = isFullscreen ? '⛶' : '⛶';
+    fullscreenButton.setAttribute(
+      'aria-label',
+      isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'
+    );
+
+    player?.fullscreen?.update?.();
+  }
+
+  document.addEventListener('fullscreenchange', updateFullscreenButton);
+  document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+
+  /* VIDEO EVENTS */
   video.addEventListener('playing', hideLoader);
 
   video.addEventListener('waiting', function() {
     if (!video.error) {
-      loader.classList.remove('off');
-      status.textContent = 'BUFFERING STREAM...';
+      showLoader('BUFFERING STREAM...');
     }
   });
 
-  video.addEventListener('canplay', function() {
-    hideLoader();
-  });
+  video.addEventListener('canplay', hideLoader);
 
   video.addEventListener('error', function() {
-    showError('Unable to play this stream.');
+    showError('Unable to play this stream. Check the stream URL.');
   });
 
+  /* STREAM URL */
   if (!streamURL) {
-    showError('No stream URL provided. Add ?url=YOUR_M3U8_URL');
+    showError('No stream URL provided. Add ?url=YOUR_M3U8_STREAM_LINK');
     return;
   }
 
-  if (Hls.isSupported()) {
+  /* HLS PLAYBACK */
+  if (window.Hls && Hls.isSupported()) {
     hls = new Hls({
       enableWorker: true,
       lowLatencyMode: true
@@ -497,35 +575,27 @@ video {
     hls.attachMedia(video);
 
     hls.on(Hls.Events.MANIFEST_PARSED, function() {
-      status.textContent = 'STREAM READY';
       hideLoader();
+      status.textContent = 'STREAM READY';
     });
 
     hls.on(Hls.Events.ERROR, function(event, data) {
-      if (data.fatal) {
-        switch(data.type) {
-          case Hls.ErrorTypes.NETWORK_ERROR:
-            status.textContent = 'RECONNECTING...';
-            hls.startLoad();
-            break;
+      if (!data.fatal) return;
 
-          case Hls.ErrorTypes.MEDIA_ERROR:
-            hls.recoverMediaError();
-            break;
-
-          default:
-            showError('Stream playback failed.');
-            hls.destroy();
-            break;
-        }
+      if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+        status.textContent = 'RECONNECTING...';
+        hls.startLoad();
+      } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+        hls.recoverMediaError();
+      } else {
+        hls.destroy();
+        showError('Stream playback failed. The source may be unavailable.');
       }
     });
 
   } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
     video.src = streamURL;
-
-    video.addEventListener('loadedmetadata', hideLoader, {once:true});
-
+    video.addEventListener('loadedmetadata', hideLoader, { once: true });
   } else {
     showError('HLS playback is not supported in this browser.');
   }
