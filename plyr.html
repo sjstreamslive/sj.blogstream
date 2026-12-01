@@ -33,21 +33,25 @@ html, body {
   isolation: isolate;
 }
 
-#player-wrap:fullscreen {
-  width: 100%;
-  height: 100%;
-  background: #000;
-}
-
+#player-wrap:fullscreen,
 #player-wrap:-webkit-full-screen {
   width: 100%;
   height: 100%;
   background: #000;
 }
 
-#player {
+#player, #external-frame {
   width: 100%;
   height: 100%;
+  border: 0;
+  background: #000;
+}
+
+#external-frame {
+  position: absolute;
+  inset: 0;
+  display: none;
+  z-index: 5;
 }
 
 .plyr {
@@ -106,7 +110,7 @@ html, body {
   border-right: 2px solid #e8001d;
 }
 
-/* WHATSAPP BUTTON */
+/* WHATSAPP */
 #join-btn {
   position: absolute;
   top: 10px;
@@ -203,7 +207,7 @@ html, body {
   text-transform: uppercase;
 }
 
-/* CUSTOM FULLSCREEN BUTTON */
+/* FULLSCREEN BUTTON */
 #custom-fullscreen {
   position: absolute;
   right: 12px;
@@ -401,7 +405,7 @@ html, body {
      href="https://www.whatsapp.com/channel/0029VbCQ4zz8F2pDiha9Io1H"
      target="_blank"
      rel="noopener noreferrer">
-    ✆ JOIN WHATSAPP CHANNEL
+     ✆ JOIN WHATSAPP CHANNEL
   </a>
 
   <img id="sj-image"
@@ -409,6 +413,15 @@ html, body {
        alt="SJ STREAMS">
 
   <video id="player" controls playsinline crossorigin="anonymous"></video>
+
+  <iframe
+    id="external-frame"
+    title="SJ STREAMS External Player"
+    sandbox="allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-orientation-lock"
+    allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+    allowfullscreen
+    referrerpolicy="no-referrer">
+  </iframe>
 
   <div id="wm">
     <div class="wm-rule"></div>
@@ -435,9 +448,7 @@ html, body {
   <div id="err">
     <div class="err-icon">⚡</div>
     <div class="err-title">STREAM UNAVAILABLE</div>
-    <div class="err-msg" id="err-msg">
-      The Live Match Has Not Started Yet Please Refresh This Page At 7:30 PM
-    </div>
+    <div class="err-msg" id="err-msg"></div>
     <button class="err-retry" onclick="location.reload()">RETRY</button>
   </div>
 
@@ -448,8 +459,10 @@ html, body {
 
 <script>
 (function() {
+
   const wrapper = document.getElementById('player-wrap');
   const video = document.getElementById('player');
+  const iframe = document.getElementById('external-frame');
   const loader = document.getElementById('loader');
   const errorBox = document.getElementById('err');
   const errorMessage = document.getElementById('err-msg');
@@ -458,6 +471,7 @@ html, body {
 
   let hls = null;
   let player = null;
+  let iframeTimer = null;
 
   const params = new URLSearchParams(window.location.search);
   const streamURL = params.get('url');
@@ -478,6 +492,7 @@ html, body {
   }
 
   /* PLYR SETUP */
+
   player = new Plyr(video, {
     controls: [
       'play-large',
@@ -502,7 +517,8 @@ html, body {
     }
   });
 
-  /* CUSTOM FULLSCREEN FOR ENTIRE PLAYER */
+  /* FULLSCREEN */
+
   async function toggleFullscreen() {
     try {
       if (!document.fullscreenElement) {
@@ -531,7 +547,6 @@ html, body {
       document.webkitFullscreenElement
     );
 
-    fullscreenButton.textContent = isFullscreen ? '⛶' : '⛶';
     fullscreenButton.setAttribute(
       'aria-label',
       isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'
@@ -544,6 +559,7 @@ html, body {
   document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
 
   /* VIDEO EVENTS */
+
   video.addEventListener('playing', hideLoader);
 
   video.addEventListener('waiting', function() {
@@ -555,49 +571,155 @@ html, body {
   video.addEventListener('canplay', hideLoader);
 
   video.addEventListener('error', function() {
-    showError('Unable to play this stream. Check the stream URL.');
+    if (video.style.display !== 'none') {
+      showError('Unable to play this video. Check the stream URL.');
+    }
   });
 
-  /* STREAM URL */
+  /* URL VALIDATION */
+
   if (!streamURL) {
-    showError('The Live Match Has Not Started Yet Please Refresh This Page At 7:30 PM');
+    showError('The Live Match Has Not Started Yet. Please Refresh This Page At 7:30 PM.');
     return;
   }
 
-  /* HLS PLAYBACK */
-  if (window.Hls && Hls.isSupported()) {
-    hls = new Hls({
-      enableWorker: true,
-      lowLatencyMode: true
-    });
+  let parsedURL;
 
-    hls.loadSource(streamURL);
-    hls.attachMedia(video);
+  try {
+    parsedURL = new URL(streamURL);
 
-    hls.on(Hls.Events.MANIFEST_PARSED, function() {
-      hideLoader();
-      status.textContent = 'STREAM READY';
-    });
+    if (!['http:', 'https:'].includes(parsedURL.protocol)) {
+      throw new Error('Invalid URL protocol');
+    }
+  } catch (error) {
+    showError('Invalid stream URL. Please check the link.');
+    return;
+  }
 
-    hls.on(Hls.Events.ERROR, function(event, data) {
-      if (!data.fatal) return;
+  const pathname = parsedURL.pathname.toLowerCase();
 
-      if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-        status.textContent = 'RECONNECTING...';
-        hls.startLoad();
-      } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
-        hls.recoverMediaError();
-      } else {
-        hls.destroy();
-        showError('Stream playback failed. The source may be unavailable.');
-      }
-    });
+  /* DETECT LINK TYPE */
 
-  } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+  const isHLS =
+    pathname.endsWith('.m3u8') ||
+    parsedURL.searchParams.get('type') === 'm3u8';
+
+  const isDirectVideo =
+    /\.(mp4|webm|ogg|ogv|m4v|mov)$/i.test(pathname);
+
+  /* 1. HLS PLAYER */
+
+  function playHLS() {
+
+    video.style.display = 'block';
+    iframe.style.display = 'none';
+
+    showLoader('CONNECTING TO HLS STREAM...');
+
+    if (window.Hls && Hls.isSupported()) {
+
+      hls = new Hls({
+        enableWorker: true,
+        lowLatencyMode: true
+      });
+
+      hls.loadSource(streamURL);
+      hls.attachMedia(video);
+
+      hls.on(Hls.Events.MANIFEST_PARSED, function() {
+        hideLoader();
+        status.textContent = 'STREAM READY';
+      });
+
+      hls.on(Hls.Events.ERROR, function(event, data) {
+
+        if (!data.fatal) return;
+
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+          status.textContent = 'RECONNECTING...';
+          hls.startLoad();
+
+        } else if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+          hls.recoverMediaError();
+
+        } else {
+          hls.destroy();
+          showError('HLS playback failed. The source may be unavailable.');
+        }
+
+      });
+
+    } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+
+      video.src = streamURL;
+      video.addEventListener('loadedmetadata', hideLoader, {once:true});
+
+    } else {
+      showError('HLS is not supported in this browser.');
+    }
+  }
+
+  /* 2. DIRECT VIDEO PLAYER */
+
+  function playDirectVideo() {
+
+    video.style.display = 'block';
+    iframe.style.display = 'none';
+
+    showLoader('LOADING VIDEO...');
+
     video.src = streamURL;
-    video.addEventListener('loadedmetadata', hideLoader, { once: true });
+    video.load();
+
+    video.addEventListener('loadedmetadata', hideLoader, {once:true});
+  }
+
+  /* 3. UNIVERSAL IFRAME PLAYER */
+
+  function playIframe() {
+
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+
+    video.style.display = 'none';
+
+    iframe.style.display = 'block';
+
+    showLoader('LOADING EXTERNAL PLAYER...');
+
+    iframe.src = streamURL;
+
+    iframe.addEventListener('load', function() {
+      hideLoader();
+    }, {once:true});
+
+    /*
+      Cross-origin iframe contents cannot be inspected.
+      Keep the loader from hiding the page forever if
+      the embedded page takes a long time to respond.
+    */
+
+    iframeTimer = setTimeout(function() {
+      hideLoader();
+    }, 10000);
+
+  }
+
+  /* SELECT THE CORRECT PLAYER */
+
+  if (isHLS) {
+
+    playHLS();
+
+  } else if (isDirectVideo) {
+
+    playDirectVideo();
+
   } else {
-    showError('HLS playback is not supported in this browser.');
+
+    playIframe();
+
   }
 
 })();
